@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Meta Accounts — Connector Test</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #0f1117;
+      --panel: #171a22;
+      --border: #2a2f3a;
+      --text: #e8eaed;
+      --muted: #9aa0a6;
+      --accent: #6ea8fe;
+      --danger: #f28b82;
+      --success: #81c995;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .wrap { max-width: 1200px; margin: 0 auto; padding: 24px; }
+    h1 { margin: 0 0 8px; font-size: 1.5rem; font-weight: 600; }
+    .sub { color: var(--muted); margin-bottom: 20px; font-size: 0.95rem; }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: end;
+      margin-bottom: 20px;
+      padding: 16px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+    label { display: flex; flex-direction: column; gap: 6px; font-size: 0.85rem; color: var(--muted); }
+    input, select, button {
+      font: inherit;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      padding: 8px 10px;
+    }
+    input { min-width: 280px; }
+    button {
+      cursor: pointer;
+      background: var(--accent);
+      color: #0b1220;
+      border: none;
+      font-weight: 600;
+      padding: 9px 16px;
+    }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .stat {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 16px;
+    }
+    .stat .label { color: var(--muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    .stat .value { font-size: 1.4rem; font-weight: 600; margin-top: 4px; }
+    .alert {
+      padding: 12px 14px;
+      border-radius: 8px;
+      margin-bottom: 16px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+    }
+    .alert.error { border-color: #5c2b2b; color: var(--danger); }
+    .alert.ok { border-color: #2b4a36; color: var(--success); }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    th, td {
+      padding: 10px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+      font-size: 0.92rem;
+    }
+    th {
+      background: #1d212b;
+      color: var(--muted);
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      position: sticky;
+      top: 0;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:nth-child(even) td { background: rgba(255,255,255,0.02); }
+    .mono { font-family: ui-monospace, Consolas, monospace; font-size: 0.88rem; }
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .scroll { overflow: auto; max-height: 70vh; border-radius: 8px; }
+    .caption { margin-top: 10px; color: var(--muted); font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Meta Ad Accounts</h1>
+    <p class="sub">Live test page for the TikTok MCP connector — lists accounts with parent Business Center.<br />
+    Open via <code>http://127.0.0.1:8001/test-accounts</code> (not as a local file).</p>
+
+    <div class="toolbar">
+      <label>
+        Connector base URL
+        <input id="baseUrl" type="url" value="http://127.0.0.1:8001" />
+      </label>
+      <label>
+        Limit
+        <select id="limit">
+          <option value="50">50</option>
+          <option value="100" selected>100</option>
+          <option value="200">200</option>
+        </select>
+      </label>
+      <button id="loadBtn" type="button">Load accounts</button>
+    </div>
+
+    <div id="message" hidden></div>
+
+    <div class="stats">
+      <div class="stat"><div class="label">Accounts</div><div class="value" id="statCount">—</div></div>
+      <div class="stat"><div class="label">Owned</div><div class="value" id="statOwned">—</div></div>
+      <div class="stat"><div class="label">Client</div><div class="value" id="statClient">—</div></div>
+      <div class="stat"><div class="label">Parent businesses</div><div class="value" id="statParents">—</div></div>
+    </div>
+
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Account ID</th>
+            <th>Name</th>
+            <th>Parent business</th>
+            <th>Parent ID</th>
+            <th>Relationship</th>
+            <th>Currency</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="rows">
+          <tr><td colspan="7">Click “Load accounts” to fetch from the connector.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="caption" id="caption">Source: TikTok MCP connector · <span id="fetchedAt">not loaded</span></p>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    function showMessage(text, tone) {
+      const el = $("message");
+      el.hidden = false;
+      el.className = "alert " + (tone || "");
+      el.textContent = text;
+    }
+
+    function hideMessage() {
+      $("message").hidden = true;
+    }
+
+    function esc(s) {
+      return String(s ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    async function loadAccounts() {
+      hideMessage();
+      const base = $("baseUrl").value.replace(/\/$/, "");
+      const limit = $("limit").value;
+      const btn = $("loadBtn");
+      btn.disabled = true;
+      $("rows").innerHTML = '<tr><td colspan="7">Loading…</td></tr>';
+
+      try {
+        const res = await fetch(`${base}/api/accounts?limit=${encodeURIComponent(limit)}`);
+        let data;
+        try {
+          data = await res.json();
+        } catch {
+          throw new Error(res.status === 404
+            ? "404 — restart tiktok_mcp_server.py to load the /api/accounts route"
+            : `HTTP ${res.status}`);
+        }
+        if (!res.ok) {
+          throw new Error(data.error || `HTTP ${res.status}`);
+        }
+
+        const accounts = data.accounts || [];
+        $("statCount").textContent = accounts.length;
+        $("statOwned").textContent = accounts.filter((a) => a.relationship === "owned").length;
+        $("statClient").textContent = accounts.filter((a) => a.relationship === "client").length;
+        const parents = new Set(
+          accounts.map((a) => a.parent_business_id).filter(Boolean)
+        );
+        $("statParents").textContent = parents.size;
+
+        if (!accounts.length) {
+          $("rows").innerHTML = '<tr><td colspan="7">No accounts returned. Add TIKTOK_ACCESS_TOKEN with ads.read / ad.manage, or grant the app access in Business Center.</td></tr>';
+          showMessage(
+            "Connector responded but returned 0 accounts. App-only tokens cannot read ad accounts — set TIKTOK_ACCESS_TOKEN in .env and restart the server.",
+            "error"
+          );
+        } else {
+          $("rows").innerHTML = accounts.map((a) => `
+            <tr>
+              <td class="mono">${esc(a.account_id)}</td>
+              <td>${esc(a.name)}</td>
+              <td>${esc(a.parent_business_name || "—")}</td>
+              <td class="mono">${esc(a.parent_business_id || "—")}</td>
+              <td><span class="pill">${esc(a.relationship || "—")}</span></td>
+              <td>${esc(a.currency || "—")}</td>
+              <td>${esc(a.account_status_label || a.account_status || "—")}</td>
+            </tr>
+          `).join("");
+          showMessage(`Loaded ${accounts.length} account(s) from ${base}/api/accounts`, "ok");
+        }
+
+        $("fetchedAt").textContent = new Date().toLocaleString();
+      } catch (err) {
+        $("rows").innerHTML = `<tr><td colspan="7">Request failed.</td></tr>`;
+        const hint = window.location.protocol === "file:"
+          ? "Open http://127.0.0.1:8001/test-accounts in your browser (not the local HTML file)."
+          : `${err.message}. Is tiktok_mcp_server.py running with --http on that URL?`;
+        showMessage(hint, "error");
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    $("loadBtn").addEventListener("click", loadAccounts);
+    loadAccounts();
+  </script>
+</body>
+</html>

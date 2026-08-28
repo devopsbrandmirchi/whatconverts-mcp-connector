@@ -1,0 +1,41 @@
+---
+description: TikTok MCP connector follows the same Cloud Run / Claude OAuth workflow as meta-mcp-connector
+alwaysApply: true
+---
+
+# TikTok MCP = same steps as Meta MCP
+
+This project is an intentional **clone** of `c:\htmls\meta-mcp-connector` (architecture, Claude OAuth, Cloud Run deploy). Follow the **same steps** used for Meta:
+
+## Same workflow
+
+1. Local: `.env` from `.env.example` → `python tiktok_mcp_server.py --http`
+2. Test pages: `/test-accounts`, `/account-spend`, `/get-token`, `/health`
+3. Cloud Run: `.\deploy-cloudrun.ps1 -ProjectId "…" -Service "tiktok-mcp"`
+4. Claude custom connector URL: `https://YOUR-SERVICE.run.app/mcp` (must include `/mcp`)
+5. Leave OAuth Client ID empty (DCR + CIMD enabled)
+6. After Connect once, sessions should stay connected (`MCP_OAUTH_STATE_PATH` + `--min-instances 1`)
+7. On redeploy / new Cloud Run URL → remove old Claude connector and add the new URL
+
+## Naming map (Meta → TikTok)
+
+| Meta | TikTok |
+|------|--------|
+| `meta_mcp_server.py` | `tiktok_mcp_server.py` |
+| `meta_graph.py` | `tiktok_api.py` |
+| `meta_oauth.py` | `tiktok_oauth.py` |
+| `FACEBOOK_*` | `TIKTOK_*` |
+| `FACEBOOK_AD_ACCOUNT_ID` | `TIKTOK_ADVERTISER_ID` |
+| scope `meta` | scope `tiktok` |
+| service `meta-mcp` | service `tiktok-mcp` |
+
+## Do not regress
+
+- Keep Claude OAuth patches (`token_endpoint_auth_methods_supported` includes `none`, CIMD, `/mcp` protected-resource metadata)
+- Persist OAuth state to disk
+- Never commit `.env` or secrets
+- Git remote will be set later by the user (separate GitHub space) — do not invent remotes unless asked
+
+## API note
+
+Tool names and Cloud Run/OAuth match Meta. `tiktok_api.py` is the Marketing API client layer — wire calls to `https://business-api.tiktok.com/open_api/v1.3/` (Access-Token header), not Meta Graph paths.
