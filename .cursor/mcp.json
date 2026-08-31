@@ -1,7 +1,14 @@
 {
   "mcpServers": {
-    "tiktok": {
-      "url": "http://127.0.0.1:8001/mcp"
+    "whatconverts": {
+      "command": "C:\\htmls\\tiktok-mcp-connector\\.venv\\Scripts\\python.exe",
+      "args": [
+        "C:\\htmls\\tiktok-mcp-connector\\whatconverts_mcp_server.py"
+      ],
+      "cwd": "C:\\htmls\\tiktok-mcp-connector",
+      "env": {
+        "PYTHONUNBUFFERED": "1"
+      }
     }
   }
 }

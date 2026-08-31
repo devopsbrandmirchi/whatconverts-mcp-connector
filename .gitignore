@@ -30,5 +30,7 @@ _yesterday_*.py
 _account_*.py
 
 # OAuth session persistence (Claude connector tokens)
+.whatconverts-oauth-state.json
+.whatconverts-oauth-state.json.tmp
 .tiktok-oauth-state.json
 .tiktok-oauth-state.json.tmp

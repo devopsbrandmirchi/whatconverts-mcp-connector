@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WhatConverts leads — MCP Connector</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #0f1117;
+      --panel: #171a22;
+      --border: #2a2f3a;
+      --text: #e8eaed;
+      --muted: #9aa0a6;
+      --accent: #6ea8fe;
+      --err: #f87171;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .wrap { max-width: 1100px; margin: 0 auto; padding: 24px 16px 48px; }
+    h1 { margin: 0 0 6px; font-size: 1.45rem; }
+    .sub { color: var(--muted); margin-bottom: 18px; }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 12px; }
+    label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 4px; }
+    input {
+      font: inherit;
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+    button {
+      font: inherit;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 16px;
+      cursor: pointer;
+      font-weight: 600;
+      background: var(--accent);
+      color: #0b1220;
+    }
+    .stats { display: flex; flex-wrap: wrap; gap: 12px; margin: 14px 0; }
+    .stat {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      min-width: 120px;
+    }
+    .stat b { display: block; font-size: 1.2rem; }
+    .stat span { color: var(--muted); font-size: 0.8rem; }
+    .err { color: var(--err); }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 0.88rem; }
+    th, td { text-align: left; padding: 8px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>WhatConverts leads</h1>
+    <p class="sub">Sample of recent leads for a date range (API total shown when available).</p>
+    <div class="row">
+      <div>
+        <label for="start">Start</label>
+        <input id="start" type="date" />
+      </div>
+      <div>
+        <label for="end">End</label>
+        <input id="end" type="date" />
+      </div>
+      <button type="button" id="load">Load</button>
+    </div>
+    <p id="err" class="err"></p>
+    <div class="stats" id="stats"></div>
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th><th>Created</th><th>Type</th><th>Source</th><th>Medium</th><th>Contact</th><th>Sales</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+  <script>
+    function iso(d) { return d.toISOString().slice(0, 10); }
+    const end = new Date();
+    const start = new Date();
+    start.setDate(end.getDate() - 6);
+    document.getElementById("end").value = iso(end);
+    document.getElementById("start").value = iso(start);
+
+    document.getElementById("load").addEventListener("click", async () => {
+      const err = document.getElementById("err");
+      const stats = document.getElementById("stats");
+      const tbody = document.getElementById("tbody");
+      err.textContent = "";
+      stats.innerHTML = "";
+      tbody.innerHTML = "";
+      const s = document.getElementById("start").value;
+      const e = document.getElementById("end").value;
+      try {
+        const res = await fetch(`/api/leads-summary?start_date=${encodeURIComponent(s)}&end_date=${encodeURIComponent(e)}`);
+        const data = await res.json();
+        if (!res.ok || data.error) throw new Error(data.error || res.statusText);
+        const byType = data.by_type || {};
+        stats.innerHTML = `
+          <div class="stat"><b>${data.total_leads ?? "—"}</b><span>API total</span></div>
+          <div class="stat"><b>${data.sample_size ?? 0}</b><span>Sample</span></div>
+          <div class="stat"><b>$${(data.sales_value_sample ?? 0).toLocaleString()}</b><span>Sales (sample)</span></div>
+          <div class="stat"><b>${Object.keys(byType).length}</b><span>Types</span></div>
+        `;
+        for (const lead of (data.leads || [])) {
+          const contact = [lead.contact_name, lead.contact_email_address || lead.email_address, lead.contact_phone_number || lead.phone_number || lead.caller_number]
+            .filter(Boolean).join(" · ");
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td>${lead.lead_id ?? ""}</td>
+            <td>${(lead.date_created || "").replace("T", " ").slice(0, 16)}</td>
+            <td>${lead.lead_type ?? ""}</td>
+            <td>${lead.lead_source ?? ""}</td>
+            <td>${lead.lead_medium ?? ""}</td>
+            <td>${contact}</td>
+            <td>${lead.sales_value ?? ""}</td>
+          `;
+          tbody.appendChild(tr);
+        }
+      } catch (ex) {
+        err.textContent = String(ex.message || ex);
+      }
+    });
+  </script>
+</body>
+</html>

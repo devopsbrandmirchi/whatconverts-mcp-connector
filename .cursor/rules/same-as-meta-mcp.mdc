@@ -1,33 +1,32 @@
 ---
-description: TikTok MCP connector follows the same Cloud Run / Claude OAuth workflow as meta-mcp-connector
+description: WhatConverts MCP connector follows the same Cloud Run / Claude OAuth workflow as meta-mcp-connector
 alwaysApply: true
 ---
 
-# TikTok MCP = same steps as Meta MCP
+# WhatConverts MCP = same steps as Meta MCP
 
-This project is an intentional **clone** of `c:\htmls\meta-mcp-connector` (architecture, Claude OAuth, Cloud Run deploy). Follow the **same steps** used for Meta:
+This project uses the same **architecture** as `c:\htmls\meta-mcp-connector` (Claude OAuth, Cloud Run deploy). Follow the **same steps** used for Meta, with WhatConverts credentials:
 
 ## Same workflow
 
-1. Local: `.env` from `.env.example` → `python tiktok_mcp_server.py --http`
-2. Test pages: `/test-accounts`, `/account-spend`, `/get-token`, `/health`
-3. Cloud Run: `.\deploy-cloudrun.ps1 -ProjectId "…" -Service "tiktok-mcp"`
+1. Local: `.env` from `.env.example` → `python whatconverts_mcp_server.py --http`
+2. Test pages: `/test-accounts`, `/leads-dashboard`, `/setup`, `/health`
+3. Cloud Run: `.\deploy-cloudrun.ps1 -ProjectId "…" -Service "whatconverts-mcp"`
 4. Claude custom connector URL: `https://YOUR-SERVICE.run.app/mcp` (must include `/mcp`)
 5. Leave OAuth Client ID empty (DCR + CIMD enabled)
 6. After Connect once, sessions should stay connected (`MCP_OAUTH_STATE_PATH` + `--min-instances 1`)
 7. On redeploy / new Cloud Run URL → remove old Claude connector and add the new URL
 
-## Naming map (Meta → TikTok)
+## Naming map (Meta → WhatConverts)
 
-| Meta | TikTok |
-|------|--------|
-| `meta_mcp_server.py` | `tiktok_mcp_server.py` |
-| `meta_graph.py` | `tiktok_api.py` |
-| `meta_oauth.py` | `tiktok_oauth.py` |
-| `FACEBOOK_*` | `TIKTOK_*` |
-| `FACEBOOK_AD_ACCOUNT_ID` | `TIKTOK_ADVERTISER_ID` |
-| scope `meta` | scope `tiktok` |
-| service `meta-mcp` | service `tiktok-mcp` |
+| Meta | WhatConverts |
+|------|--------------|
+| `meta_mcp_server.py` | `whatconverts_mcp_server.py` |
+| `meta_graph.py` | `whatconverts_api.py` |
+| `meta_oauth.py` | `whatconverts_oauth.py` |
+| `FACEBOOK_*` | `WHATCONVERTS_*` |
+| scope `meta` | scope `whatconverts` |
+| service `meta-mcp` | service `whatconverts-mcp` |
 
 ## Do not regress
 
@@ -38,4 +37,4 @@ This project is an intentional **clone** of `c:\htmls\meta-mcp-connector` (archi
 
 ## API note
 
-Tool names and Cloud Run/OAuth match Meta. `tiktok_api.py` is the Marketing API client layer — wire calls to `https://business-api.tiktok.com/open_api/v1.3/` (Access-Token header), not Meta Graph paths.
+`whatconverts_api.py` talks to `https://app.whatconverts.com/api/v1/` with HTTP Basic auth (`WHATCONVERTS_API_TOKEN` : `WHATCONVERTS_API_SECRET`). This is lead-tracking data (accounts, profiles, leads) — not Meta Graph or TikTok Marketing API.

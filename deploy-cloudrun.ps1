@@ -1,25 +1,24 @@
-# Deploy TikTok MCP connector to Google Cloud Run (mirrors vdp-connector / DV360 pattern).
+# Deploy WhatConverts MCP connector to Google Cloud Run (same pattern as meta-mcp / vdp-connector).
 #
 # Usage:
 #   .\deploy-cloudrun.ps1 -ProjectId "YOUR_GCP_PROJECT_ID"
-#   .\deploy-cloudrun.ps1 -ProjectId "YOUR_GCP_PROJECT_ID" -Region "us-central1" -Service "tiktok-mcp"
-#   .\deploy-cloudrun.ps1 -ProjectId "..." -SecretFile ".\tiktok-app-secret.key"
+#   .\deploy-cloudrun.ps1 -ProjectId "YOUR_GCP_PROJECT_ID" -Region "us-central1" -Service "whatconverts-mcp"
 #
 # Secrets (Secret Manager — never committed):
-#   TIKTOK_APP_SECRET      → tiktok-app-secret
-#   TIKTOK_ACCESS_TOKEN    → tiktok-access-token (optional but recommended)
+#   WHATCONVERTS_API_TOKEN   → whatconverts-api-token
+#   WHATCONVERTS_API_SECRET  → whatconverts-api-secret
 #
 # Non-secret env vars on Cloud Run:
-#   TIKTOK_APP_ID, TIKTOK_ADVERTISER_ID, MCP_PUBLIC_URL (set after deploy)
+#   WHATCONVERTS_ACCOUNT_ID, WHATCONVERTS_PROFILE_ID (optional), MCP_PUBLIC_URL (set after deploy)
 
 param(
     [Parameter(Mandatory = $true)]
     [string]$ProjectId,
 
     [string]$Region = "us-central1",
-    [string]$Service = "tiktok-mcp",
-    [string]$AppSecretName = "tiktok-app-secret",
-    [string]$AccessTokenSecretName = "tiktok-access-token",
+    [string]$Service = "whatconverts-mcp",
+    [string]$TokenSecretName = "whatconverts-api-token",
+    [string]$SecretSecretName = "whatconverts-api-secret",
     [string]$SecretFile = ""
 )
 
@@ -29,8 +28,8 @@ Set-Location $PSScriptRoot
 if (-not (Test-Path -LiteralPath ".\Dockerfile")) {
     throw "Dockerfile not found in $PSScriptRoot"
 }
-if (-not (Test-Path -LiteralPath ".\tiktok_mcp_server.py")) {
-    throw "tiktok_mcp_server.py not found in $PSScriptRoot"
+if (-not (Test-Path -LiteralPath ".\whatconverts_mcp_server.py")) {
+    throw "whatconverts_mcp_server.py not found in $PSScriptRoot"
 }
 
 function Get-EnvValue([string]$Key) {
@@ -66,7 +65,7 @@ function Read-SecretValue([string]$Key, [string]$Prompt) {
 
 function Ensure-Secret([string]$Name, [string]$Value) {
     if (-not $Value) { throw "Secret value for $Name is empty." }
-    $tmp = Join-Path $env:TEMP "tiktok-secret-$([guid]::NewGuid().ToString('N')).txt"
+    $tmp = Join-Path $env:TEMP "wc-secret-$([guid]::NewGuid().ToString('N')).txt"
     try {
         Set-Content -LiteralPath $tmp -Value $Value -NoNewline -Encoding utf8
         $exists = $null
@@ -96,30 +95,24 @@ gcloud services enable `
     artifactregistry.googleapis.com `
     --project $ProjectId
 
-$appId = Get-EnvValue "TIKTOK_APP_ID"
-$adAccount = Get-EnvValue "TIKTOK_ADVERTISER_ID"
-if (-not $appId) { throw "TIKTOK_APP_ID missing in .env" }
-if (-not $adAccount) { throw "TIKTOK_ADVERTISER_ID missing in .env" }
+$apiToken = Read-SecretValue "WHATCONVERTS_API_TOKEN" "Paste WHATCONVERTS_API_TOKEN"
+$apiSecret = Read-SecretValue "WHATCONVERTS_API_SECRET" "Paste WHATCONVERTS_API_SECRET"
+if (-not $apiToken) { throw "WHATCONVERTS_API_TOKEN is empty" }
+if (-not $apiSecret) { throw "WHATCONVERTS_API_SECRET is empty" }
 
-$appSecret = Read-SecretValue "TIKTOK_APP_SECRET" "Paste TIKTOK_APP_SECRET"
-if (-not $appSecret) { throw "TIKTOK_APP_SECRET is empty. Pass -SecretFile or set it in .env" }
-Ensure-Secret $AppSecretName $appSecret
+Ensure-Secret $TokenSecretName $apiToken
+Ensure-Secret $SecretSecretName $apiSecret
 
-$accessToken = Get-EnvValue "TIKTOK_ACCESS_TOKEN"
-$useAccessTokenSecret = $false
-if ($accessToken) {
-    Ensure-Secret $AccessTokenSecretName $accessToken
-    $useAccessTokenSecret = $true
-} else {
-    Write-Host "WARNING: TIKTOK_ACCESS_TOKEN not in .env — deploy will lack ads.read / ad.manage. Add it to .env and redeploy."
-}
+$accountId = Get-EnvValue "WHATCONVERTS_ACCOUNT_ID"
+$profileId = Get-EnvValue "WHATCONVERTS_PROFILE_ID"
 
 $projectNumber = (gcloud projects describe $ProjectId --format="value(projectNumber)").Trim()
 
-$secretsArg = "TIKTOK_APP_SECRET=${AppSecretName}:latest"
-if ($useAccessTokenSecret) {
-    $secretsArg += ",TIKTOK_ACCESS_TOKEN=${AccessTokenSecretName}:latest"
-}
+$envVars = "MCP_TRANSPORT=http,HOST=0.0.0.0,CLOUD_RUN_REGION=$Region,CLOUD_RUN_PROJECT_NUMBER=$projectNumber"
+if ($accountId) { $envVars += ",WHATCONVERTS_ACCOUNT_ID=$accountId" }
+if ($profileId) { $envVars += ",WHATCONVERTS_PROFILE_ID=$profileId" }
+
+$secretsArg = "WHATCONVERTS_API_TOKEN=${TokenSecretName}:latest,WHATCONVERTS_API_SECRET=${SecretSecretName}:latest"
 
 Write-Host "Building and deploying from source (Dockerfile)..."
 gcloud run deploy $Service `
@@ -127,8 +120,8 @@ gcloud run deploy $Service `
     --region $Region `
     --source . `
     --command python `
-    --args "tiktok_mcp_server.py" `
-    --set-env-vars "MCP_TRANSPORT=http,HOST=0.0.0.0,TIKTOK_APP_ID=$appId,TIKTOK_ADVERTISER_ID=$adAccount,CLOUD_RUN_REGION=$Region,CLOUD_RUN_PROJECT_NUMBER=$projectNumber" `
+    --args "whatconverts_mcp_server.py" `
+    --set-env-vars $envVars `
     --set-secrets $secretsArg `
     --allow-unauthenticated `
     --session-affinity `
@@ -156,11 +149,11 @@ Write-Host "Verify OAuth discovery:"
 Write-Host "  $url/.well-known/oauth-authorization-server"
 Write-Host ""
 Write-Host "Cursor mcp.json:"
-Write-Host ("  `"tiktok`": { `"url`": `"$url/mcp`" }")
+Write-Host ("  `"whatconverts`": { `"url`": `"$url/mcp`" }")
 Write-Host ""
 Write-Host "Claude.ai:"
 Write-Host "  Settings -> Connectors -> Add custom connector"
-Write-Host "  Name: TikTok Ads (or any name)"
+Write-Host "  Name: WhatConverts (or any name)"
 Write-Host "  URL:  $url/mcp"
 Write-Host "  Leave Advanced OAuth Client ID empty (server supports DCR)."
 Write-Host "  Click Connect — browser may briefly authorize, then tools appear."

@@ -1,5 +1,5 @@
 """
-Claude.ai-compatible OAuth 2.1 provider for the TikTok MCP connector.
+Claude.ai-compatible OAuth 2.1 provider for the WhatConverts MCP connector.
 
 Claude custom connectors require Dynamic Client Registration (DCR) and
 discovery at /.well-known/oauth-authorization-server. Without this, Claude
@@ -41,9 +41,9 @@ from mcp.server.auth.provider import (
 from mcp.shared.auth import OAuthClientInformationFull, OAuthToken
 from pydantic import AnyUrl
 
-logger = logging.getLogger("tiktok-oauth")
+logger = logging.getLogger("whatconverts-oauth")
 
-DEFAULT_SCOPE = "tiktok"
+DEFAULT_SCOPE = "whatconverts"
 DEFAULT_ACCESS_TOKEN_EXPIRY = 30 * 24 * 60 * 60  # 30 days
 DEFAULT_ALLOWED_REDIRECT_DOMAINS = ("claude.ai", "claude.com", "localhost", "127.0.0.1")
 
@@ -61,8 +61,8 @@ def _default_state_path() -> str:
     if explicit:
         return explicit
     if os.environ.get("K_SERVICE"):
-        return "/tmp/tiktok-mcp-oauth-state.json"
-    return str(Path(__file__).resolve().parent / ".tiktok-oauth-state.json")
+        return "/tmp/whatconverts-mcp-oauth-state.json"
+    return str(Path(__file__).resolve().parent / ".whatconverts-oauth-state.json")
 
 
 class ClaudeOAuthProvider(OAuthAuthorizationServerProvider[AuthorizationCode, RefreshToken, AccessToken]):
@@ -285,7 +285,7 @@ class ClaudeOAuthProvider(OAuthAuthorizationServerProvider[AuthorizationCode, Re
             scopes=scopes,
             code_challenge=params.code_challenge,
             resource=params.resource,
-            subject="tiktok-user",
+            subject="whatconverts-user",
         )
         return construct_redirect_uri(redirect, code=code, state=params.state)
 

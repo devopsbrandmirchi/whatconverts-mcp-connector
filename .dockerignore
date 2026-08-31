@@ -11,3 +11,5 @@ service-role.key
 *.secret
 secrets/
 _test_*.py
+.whatconverts-oauth-state.json
+.tiktok-oauth-state.json
